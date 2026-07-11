@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Study Planner</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js for visualization (optional but good for progress) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#4f46e5',
+                        secondary: '#ec4899',
+                        bg: '#f3f4f6',
+                        surface: '#ffffff',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6; /* Tailwind bg-gray-100 */
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        
+        /* Glass/Card effect */
+        .glass-card {
+            background: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .subject-color-0 { border-left-color: #ef4444; color: #ef4444; } /* Red */
+        .subject-color-1 { border-left-color: #f97316; color: #f97316; } /* Orange */
+        .subject-color-2 { border-left-color: #eab308; color: #eab308; } /* Yellow */
+        .subject-color-3 { border-left-color: #22c55e; color: #22c55e; } /* Green */
+        .subject-color-4 { border-left-color: #3b82f6; color: #3b82f6; } /* Blue */
+        .subject-color-5 { border-left-color: #8b5cf6; color: #8b5cf6; } /* Violet */
+        .subject-color-6 { border-left-color: #ec4899; color: #ec4899; } /* Pink */
+
+        .subject-bg-0 { background-color: #fef2f2; }
+        .subject-bg-1 { background-color: #fff7ed; }
+        .subject-bg-2 { background-color: #fefce8; }
+        .subject-bg-3 { background-color: #f0fdf4; }
+        .subject-bg-4 { background-color: #eff6ff; }
+        .subject-bg-5 { background-color: #f5f3ff; }
+        .subject-bg-6 { background-color: #fdf2f8; }
+
+        /* Timer Circle */
+        .progress-ring__circle {
+            transition: stroke-dashoffset 0.3s;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+    </style>
+</head>
+<body class="text-gray-800 h-screen flex flex-col md:flex-row overflow-hidden">
+
+<div class="flex h-full w-full max-w-7xl mx-auto p-4 md:p-6 gap-6 flex-col md:flex-row">
+    
+    <!-- Left Column: Input & Settings -->
+    <div class="w-full md:w-1/3 flex flex-col gap-6 h-full overflow-y-auto pr-2 pb-20 md:pb-0">
+        
+        <!-- Header -->
+        <div class="glass-card p-6 flex flex-col gap-2 shrink-0">
+            <h1 class="text-2xl font-bold text-gray-900 flex items-center gap-2">
+                <svg class="w-7 h-7 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                Auto 스터디 플래너
+            </h1>
+            <p class="text-sm text-gray-500">과목과 시간을 입력하면 자동으로 스케줄을 배분해줍니다.</p>
+        </div>
+
+        <!-- Global Settings -->
+        <div class="glass-card p-6 shrink-0">
+            <h2 class="text-lg font-semibold mb-4 text-gray-800 border-b pb-2">오늘의 설정</h2>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">총 가용 공부 시간 (시간)</label>
+                    <input type="number" id="totalHours" min="1" max="24" value="4" class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-primary focus:border-primary p-2 border sm:text-sm">
+                </div>
+                
+                <div class="flex gap-4">
+                    <div class="w-1/2">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">집중 세션 (분)</label>
+                        <select id="focusTime" class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-primary focus:border-primary p-2 border sm:text-sm">
+                            <option value="25">25분 (뽀모도로)</option>
+                            <option value="45" selected>45분</option>
+                            <option value="50">50분</option>
+                            <option value="60">60분</option>
+                            <option value="90">90분</option>
+                        </select>
+                    </div>
+                    <div class="w-1/2">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">휴식 (분)</label>
+                        <select id="breakTime" class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-primary focus:border-primary p-2 border sm:text-sm">
+                            <option value="5">5분</option>
+                            <option value="10" selected>10분</option>
+                            <option value="15">15분</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Subjects Manager -->
+        <div class="glass-card p-6 flex-1 flex flex-col min-h-[300px]">
+            <h2 class="text-lg font-semibold mb-4 text-gray-800 border-b pb-2 flex justify-between items-center">
+                공부할 과목
+                <span class="text-xs font-normal text-gray-500 bg-gray-100 px-2 py-1 rounded-full">비율 기반 분배</span>
+            </h2>
+            
+            <!-- Subject List -->
+            <div id="subjectList" class="flex-1 overflow-y-auto space-y-3 mb-4 pr-1">
+                <!-- Subjects will be injected here -->
+            </div>
+
+            <!-- Add Subject Form -->
+            <form id="addSubjectForm" class="mt-auto border-t pt-4">
+                <div class="flex gap-2 mb-2">
+                    <input type="text" id="newSubjectName" placeholder="과목명 (예: 수학)" required class="flex-1 border-gray-300 rounded-lg shadow-sm focus:ring-primary focus:border-primary p-2 border sm:text-sm">
+                    <input type="number" id="newSubjectWeight" placeholder="중요도(1~10)" min="1" max="10" value="5" required title="숫자가 클수록 많은 시간이 배분됩니다" class="w-24 border-gray-300 rounded-lg shadow-sm focus:ring-primary focus:border-primary p-2 border sm:text-sm">
+                </div>
+                <button type="submit" class="w-full bg-primary hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg transition-colors flex justify-center items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    과목 추가
+                </button>
+            </form>
+        </div>
+        
+        <button id="generateBtn" class="glass-card p-4 bg-gradient-to-r from-primary to-purple-600 text-white font-bold text-lg hover:shadow-lg transform hover:-translate-y-0.5 transition-all w-full shrink-0 flex justify-center items-center gap-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
+            스케줄 자동 생성
+        </button>
+    </div>
+
+    <!-- Right Column: Timetable & Active Timer -->
+    <div class="w-full md:w-2/3 flex flex-col gap-6 h-full">
+        
+        <!-- Generated Timetable -->
+        <div id="timetableSection" class="glass-card flex-1 flex flex-col overflow-hidden relative">
+            <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-white sticky top-0 z-10 rounded-t-xl">
+                <h2 class="text-xl font-bold text-gray-800">오늘의 스터디 플랜</h2>
+                <div class="text-sm text-gray-500 font-medium" id="totalTimeDisplay">총 0시간 0분</div>
+            </div>
+            
+            <div class="flex-1 overflow-y-auto p-6 bg-gray-50" id="scheduleContainer">
+                
+                <!-- Empty State -->
+                <div id="emptySchedule" class="h-full flex flex-col items-center justify-center text-gray-400 space-y-4">
+                    <svg class="w-16 h-16 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                    <p class="text-center">과목을 추가하고 '스케줄 자동 생성' 버튼을 누르면<br>여기에 시간표가 나타납니다.</p>
+                </div>
+                
+                <!-- Schedule Timeline (Injected via JS) -->
+                <div id="timeline" class="hidden relative border-l-2 border-gray-200 ml-4 pl-6 space-y-8 pb-10">
+                    <!-- Timeline items -->
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- Fullscreen Focus Timer Overlay -->
+<div id="timerModal" class="fixed inset-0 bg-gray-900 bg-opacity-95 z-50 hidden flex-col items-center justify-center text-white transition-opacity duration-300 opacity-0">
+    
+    <button id="closeTimerBtn" class="absolute top-6 right-6 text-gray-400 hover:text-white p-2">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+    </button>
+
+    <div class="text-center mb-8">
+        <span id="timerType" class="px-4 py-1.5 rounded-full text-sm font-semibold tracking-wide uppercase bg-primary text-white mb-4 inline-block">Focus Session</span>
+        <h2 id="timerSubject" class="text-4xl md:text-5xl font-bold mt-2 mb-2">수학</h2>
+        <p id="timerDetail" class="text-gray-400 text-lg">세션 1 / 집중 시간</p>
+    </div>
+
+    <!-- Circular Timer -->
+    <div class="relative flex items-center justify-center mb-10">
+        <svg class="w-64 h-64 md:w-80 md:h-80" viewBox="0 0 120 120">
+            <!-- Background circle -->
+            <circle class="text-gray-700 stroke-current" stroke-width="4" cx="60" cy="60" r="54" fill="transparent"></circle>
+            <!-- Progress circle -->
+            <circle id="timerProgress" class="text-primary stroke-current progress-ring__circle" stroke-width="4" stroke-linecap="round" cx="60" cy="60" r="54" fill="transparent" stroke-dasharray="339.292" stroke-dashoffset="0"></circle>
+        </svg>
+        <div class="absolute flex flex-col items-center">
+            <span id="timeLeft" class="text-5xl md:text-7xl font-mono font-light tracking-tighter">45:00</span>
+        </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="flex gap-6">
+        <button id="playPauseBtn" class="bg-white text-gray-900 hover:bg-gray-200 rounded-full w-16 h-16 flex items-center justify-center transition-transform hover:scale-105">
+            <svg id="playIcon" class="w-8 h-8 ml-1" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg>
+            <svg id="pauseIcon" class="w-8 h-8 hidden" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg>
+        </button>
+        <button id="skipBtn" class="bg-gray-800 text-white hover:bg-gray-700 border border-gray-600 rounded-full w-16 h-16 flex items-center justify-center transition-transform hover:scale-105">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"></path></svg>
+        </button>
+    </div>
+</div>
+
+<!-- Custom Message Box for Alerts -->
+<div id="msgBox" class="fixed top-4 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white px-6 py-3 rounded-lg shadow-xl z-[100] transition-transform duration-300 -translate-y-20 opacity-0 flex items-center gap-3">
+    <svg class="w-5 h-5 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+    <span id="msgText">메시지</span>
+</div>
+
+<script>
+    // App State
+    let subjects = [];
+    let schedule = [];
+    let currentSessionIndex = -1;
+    let timerInterval = null;
+    let timeRemaining = 0;
+    let isTimerRunning = false;
+    let totalTimerDuration = 0;
+
+    // DOM Elements
+    const subjectListEl = document.getElementById('subjectList');
+    const addSubjectForm = document.getElementById('addSubjectForm');
+    const newSubjectName = document.getElementById('newSubjectName');
+    const newSubjectWeight = document.getElementById('newSubjectWeight');
+    const generateBtn = document.getElementById('generateBtn');
+    const timelineEl = document.getElementById('timeline');
+    const emptyScheduleEl = document.getElementById('emptySchedule');
+    const totalTimeDisplay = document.getElementById('totalTimeDisplay');
+    
+    // Timer DOM
+    const timerModal = document.getElementById('timerModal');
+    const closeTimerBtn = document.getElementById('closeTimerBtn');
+    const timerSubject = document.getElementById('timerSubject');
+    const timerType = document.getElementById('timerType');
+    const timerDetail = document.getElementById('timerDetail');
+    const timeLeftEl = document.getElementById('timeLeft');
+    const timerProgress = document.getElementById('timerProgress');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const playIcon = document.getElementById('playIcon');
+    const pauseIcon = document.getElementById('pauseIcon');
+    const skipBtn = document.getElementById('skipBtn');
+
+    // Circle circumference for stroke-dasharray (r=54) -> 2 * PI * 54 ≈ 339.292
+    const CIRCUMFERENCE = 339.292;
+
+    // Custom Alert
+    function showMsg(msg) {
+        const msgBox = document.getElementById('msgBox');
+        document.getElementById('msgText').textContent = msg;
+        msgBox.classList.remove('-translate-y-20', 'opacity-0');
+        setTimeout(() => {
+            msgBox.classList.add('-translate-y-20', 'opacity-0');
+        }, 3000);
+    }
+
+    // Initialize App
+    function init() {
+        loadData();
+        renderSubjects();
+        if (schedule.length > 0) {
+            renderSchedule();
+        }
+    }
+
+    // Load from LocalStorage
+    function loadData() {
+        try {
+            const storedSubjects = localStorage.getItem('ssp_subjects');
+            const storedSettings = localStorage.getItem('ssp_settings');
+            const storedSchedule = localStorage.getItem('ssp_schedule');
+
+            if (storedSubjects) subjects = JSON.parse(storedSubjects);
+            if (storedSchedule) schedule = JSON.parse(storedSchedule);
+            if (storedSettings) {
+                const settings = JSON.parse(storedSettings);
+                document.getElementById('totalHours').value = settings.totalHours || 4;
+                document.getElementById('focusTime').value = settings.focusTime || 45;
+                document.getElementById('breakTime').value = settings.breakTime || 10;
+            }
+        } catch (e) {
+            console.error("Local storage read error", e);
+        }
+    }
+
+    // Save to LocalStorage
+    function saveData() {
+        localStorage.setItem('ssp_subjects', JSON.stringify(subjects));
+        localStorage.setItem('ssp_schedule', JSON.stringify(schedule));
+        localStorage.setItem('ssp_settings', JSON.stringify({
+            totalHours: document.getElementById('totalHours').value,
+            focusTime: document.getElementById('focusTime').value,
+            breakTime: document.getElementById('breakTime').value
+        }));
+    }
+
+    // Add Subject
+    addSubjectForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = newSubjectName.value.trim();
+        const weight = parseInt(newSubjectWeight.value) || 5;
+
+        if (!name) return;
+
+        // Generate color index (0-6)
+        const colorIdx = subjects.length % 7;
+
+        subjects.push({
+            id: Date.now().toString(),
+            name: name,
+            weight: weight,
+            colorIdx: colorIdx
+        });
+
+        newSubjectName.value = '';
+        newSubjectWeight.value = '5';
+        
+        saveData();
+        renderSubjects();
+    });
+
+    // Delete Subject
+    function deleteSubject(id) {
+        subjects = subjects.filter(s => s.id !== id);
+        saveData();
+        renderSubjects();
+    }
+
+    // Render Subjects List
+    function renderSubjects() {
+        subjectListEl.innerHTML = '';
+        if (subjects.length === 0) {
+            subjectListEl.innerHTML = '<p class="text-sm text-gray-400 text-center py-4">추가된 과목이 없습니다.</p>';
+            return;
+        }
+
+        subjects.forEach(subject => {
+            const el = document.createElement('div');
+            el.className = `flex justify-between items-center p-3 rounded-lg border-l-4 subject-color-${subject.subjectColor || subject.colorIdx} subject-bg-${subject.subjectColor || subject.colorIdx} border border-gray-100`;
+            el.innerHTML = `
+                <div class="flex flex-col">
+                    <span class="font-semibold text-gray-800">${subject.name}</span>
+                    <span class="text-xs text-gray-500">중요도: ${subject.weight}</span>
+                </div>
+                <button onclick="deleteSubject('${subject.id}')" class="text-gray-400 hover:text-red-500 transition-colors p-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                </button>
+            `;
+            subjectListEl.appendChild(el);
+        });
+    }
+
+    // Generate Schedule Logic
+    generateBtn.addEventListener('click', () => {
+        if (subjects.length === 0) {
+            showMsg('먼저 공부할 과목을 추가해주세요.');
+            return;
+        }
+
+        const totalHours = parseFloat(document.getElementById('totalHours').value);
+        if (isNaN(totalHours) || totalHours <= 0) {
+            showMsg('유효한 총 공부 시간을 입력해주세요.');
+            return;
+        }
+
+        const focusTime = parseInt(document.getElementById('focusTime').value);
+        const breakTime = parseInt(document.getElementById('breakTime').value);
+        
+        // 1. Calculate total minutes available
+        const totalMinutes = Math.floor(totalHours * 60);
+        
+        // 2. Calculate sum of weights
+        const totalWeight = subjects.reduce((sum, sub) => sum + sub.weight, 0);
+
+        // 3. Allocate minutes to subjects based on weight
+        const allocatedMinutes = subjects.map(sub => {
+            return {
+                ...sub,
+                allocated: Math.floor((sub.weight / totalWeight) * totalMinutes)
+            };
+        });
+
+        // Fix rounding error (add remainder to highest weight subject)
+        const allocatedSum = allocatedMinutes.reduce((sum, sub) => sum + sub.allocated, 0);
+        if (allocatedSum < totalMinutes) {
+            allocatedMinutes.sort((a, b) => b.weight - a.weight)[0].allocated += (totalMinutes - allocatedSum);
+        }
+
+        // 4. Create Sessions (Chunks of focusTime)
+        schedule = [];
+        let startTime = new Date(); 
+        // Set start time to next round 5 minutes for clean UI
+        startTime.setMinutes(Math.ceil(startTime.getMinutes() / 5) * 5);
+        startTime.setSeconds(0);
+
+        let sIndex = 0;
+
+        allocatedMinutes.forEach(sub => {
+            let remainTime = sub.allocated;
+            let sessionCount = 1;
+            
+            while (remainTime > 0) {
+                // Determine session duration (either full focus time or remaining time)
+                // If remaining time is very small (< 10 mins), maybe merge it, but for simplicity we just use it
+                let currentFocus = Math.min(focusTime, remainTime);
+                
+                // Add Focus Session
+                let endTime = new Date(startTime.getTime() + currentFocus * 60000);
+                schedule.push({
+                    id: `ses-${sIndex++}`,
+                    type: 'focus',
+                    subjectId: sub.id,
+                    subjectName: sub.name,
+                    colorIdx: sub.colorIdx,
+                    duration: currentFocus,
+                    startTimeStr: formatTime(startTime),
+                    endTimeStr: formatTime(endTime),
+                    title: `${sub.name} (세션 ${sessionCount++})`,
+                    status: 'pending' // pending, active, completed
+                });
+
+                startTime = new Date(endTime.getTime());
+                remainTime -= currentFocus;
+
+                // Add Break Session (if more time remains for this subject or another subject)
+                if (remainTime > 0 || (sub !== allocatedMinutes[allocatedMinutes.length-1])) {
+                    let breakEnd = new Date(startTime.getTime() + breakTime * 60000);
+                    schedule.push({
+                        id: `brk-${sIndex++}`,
+                        type: 'break',
+                        duration: breakTime,
+                        startTimeStr: formatTime(startTime),
+                        endTimeStr: formatTime(breakEnd),
+                        title: '휴식 시간',
+                        status: 'pending'
+                    });
+                    startTime = new Date(breakEnd.getTime());
+                }
+            }
+        });
+
+        saveData();
+        renderSchedule();
+        showMsg('스케줄이 성공적으로 생성되었습니다!');
+    });
+
+    // Helper: Format Date to HH:MM
+    function formatTime(date) {
+        return date.getHours().toString().padStart(2, '0') + ':' + date.getMinutes().toString().padStart(2, '0');
+    }
+
+    // Render Timeline
+    function renderSchedule() {
+        emptyScheduleEl.classList.add('hidden');
+        timelineEl.classList.remove('hidden');
+        timelineEl.innerHTML = '';
+
+        let totalFocusMins = 0;
+
+        schedule.forEach((item, index) => {
+            if (item.type === 'focus') totalFocusMins += item.duration;
+
+            const el = document.createElement('div');
+            el.className = 'relative';
+            
+            // Timeline Dot
+            let dotColor = item.type === 'focus' ? `bg-subject-color-${item.colorIdx}` : 'bg-gray-300';
+            // Manually map color classes for JS dynamic injection
+            const colorMap = ['bg-red-500', 'bg-orange-500', 'bg-yellow-500', 'bg-green-500', 'bg-blue-500', 'bg-violet-500', 'bg-pink-500'];
+            if(item.type === 'focus') dotColor = colorMap[item.colorIdx % 7];
+
+            let dotSize = item.type === 'focus' ? 'w-4 h-4 -left-[34px]' : 'w-3 h-3 -left-[32px]';
+            
+            // Content Card
+            let cardClasses = item.type === 'focus' 
+                ? `glass-card p-4 hover:shadow-md transition-shadow cursor-pointer border-l-4 subject-color-${item.colorIdx}` 
+                : 'bg-gray-100 rounded-lg p-3 mx-2 text-gray-500 text-sm flex items-center gap-2';
+
+            // Status indicator
+            let statusBadge = '';
+            if (item.status === 'completed') {
+                statusBadge = `<span class="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full ml-2">완료됨</span>`;
+                cardClasses += ' opacity-60';
+            } else if (item.status === 'active') {
+                statusBadge = `<span class="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full ml-2 animate-pulse">진행중</span>`;
+            }
+
+            let content = '';
+            if (item.type === 'focus') {
+                content = `
+                    <div class="absolute ${dotSize} ${dotColor} rounded-full border-4 border-white top-5 shadow"></div>
+                    <div class="${cardClasses}" onclick="openTimer(${index})">
+                        <div class="flex justify-between items-start mb-1">
+                            <h3 class="font-bold text-gray-800 text-lg flex items-center">${item.title} ${statusBadge}</h3>
+                            <span class="text-sm font-medium bg-gray-100 px-2 py-1 rounded text-gray-600">${item.duration}분</span>
+                        </div>
+                        <div class="flex items-center text-gray-500 text-sm gap-1">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            ${item.startTimeStr} ~ ${item.endTimeStr}
+                        </div>
+                    </div>
+                `;
+            } else {
+                content = `
+                    <div class="absolute ${dotSize} ${dotColor} rounded-full border-2 border-white top-3 shadow-sm"></div>
+                    <div class="${cardClasses}">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        ${item.title} (${item.duration}분) - ${item.startTimeStr} ~ ${item.endTimeStr}
+                    </div>
+                `;
+            }
+
+            el.innerHTML = content;
+            timelineEl.appendChild(el);
+        });
+
+        // Update Total Time Display
+        const hours = Math.floor(totalFocusMins / 60);
+        const mins = totalFocusMins % 60;
+        totalTimeDisplay.textContent = `순공 시간: ${hours}시간 ${mins}분`;
+    }
+
+    // Timer Logic
+    function openTimer(index) {
+        currentSessionIndex = index;
+        const session = schedule[index];
+        
+        timerSubject.textContent = session.type === 'focus' ? session.subjectName : '휴식';
+        timerDetail.textContent = session.title;
+        
+        if (session.type === 'focus') {
+            timerType.textContent = 'Focus Session';
+            timerType.className = 'px-4 py-1.5 rounded-full text-sm font-semibold tracking-wide uppercase bg-primary text-white mb-4 inline-block';
+            timerProgress.classList.remove('text-green-500');
+            timerProgress.classList.add('text-primary');
+        } else {
+            timerType.textContent = 'Break Time';
+            timerType.className = 'px-4 py-1.5 rounded-full text-sm font-semibold tracking-wide uppercase bg-green-500 text-white mb-4 inline-block';
+            timerProgress.classList.remove('text-primary');
+            timerProgress.classList.add('text-green-500');
+        }
+
+        // Set Time
+        totalTimerDuration = session.duration * 60; // in seconds
+        timeRemaining = totalTimerDuration;
+        updateTimerDisplay();
+        
+        // Reset UI
+        isTimerRunning = false;
+        clearInterval(timerInterval);
+        playIcon.classList.remove('hidden');
+        pauseIcon.classList.add('hidden');
+        setProgress(100); // Full circle initially
+
+        // Mark as active
+        schedule.forEach(s => { if(s.status === 'active') s.status = 'pending' }); // clear previous
+        schedule[index].status = 'active';
+        renderSchedule();
+
+        // Show Modal
+        timerModal.classList.remove('hidden');
+        // small delay for transition
+        setTimeout(() => {
+            timerModal.classList.remove('opacity-0');
+        }, 10);
+    }
+
+    function closeTimer() {
+        timerModal.classList.add('opacity-0');
+        setTimeout(() => {
+            timerModal.classList.add('hidden');
+        }, 300);
+        pauseTimer();
+        saveData(); // Save status
+        renderSchedule();
+    }
+
+    closeTimerBtn.addEventListener('click', closeTimer);
+
+    function updateTimerDisplay() {
+        const m = Math.floor(timeRemaining / 60).toString().padStart(2, '0');
+        const s = (timeRemaining % 60).toString().padStart(2, '0');
+        timeLeftEl.textContent = `${m}:${s}`;
+        
+        // Update Circle progress
+        const percent = (timeRemaining / totalTimerDuration) * 100;
+        setProgress(percent);
+    }
+
+    function setProgress(percent) {
+        const offset = CIRCUMFERENCE - (percent / 100) * CIRCUMFERENCE;
+        timerProgress.style.strokeDashoffset = offset;
+    }
+
+    function toggleTimer() {
+        if (isTimerRunning) {
+            pauseTimer();
+        } else {
+            startTimer();
+        }
+    }
+
+    function startTimer() {
+        if (timeRemaining <= 0) return;
+        isTimerRunning = true;
+        playIcon.classList.add('hidden');
+        pauseIcon.classList.remove('hidden');
+        
+        timerInterval = setInterval(() => {
+            timeRemaining--;
+            updateTimerDisplay();
+            
+            if (timeRemaining <= 0) {
+                completeSession();
+            }
+        }, 1000);
+    }
+
+    function pauseTimer() {
+        isTimerRunning = false;
+        playIcon.classList.remove('hidden');
+        pauseIcon.classList.add('hidden');
+        clearInterval(timerInterval);
+    }
+
+    function completeSession() {
+        pauseTimer();
+        schedule[currentSessionIndex].status = 'completed';
+        
+        // Auto-move to next session if available
+        if (currentSessionIndex + 1 < schedule.length) {
+            // Give a slight delay before moving to next
+            showMsg('세션 완료! 다음 스케줄을 시작합니다.');
+            setTimeout(() => {
+                openTimer(currentSessionIndex + 1);
+            }, 1500);
+        } else {
+            showMsg('오늘의 모든 스케줄을 완료했습니다! 🎉');
+            closeTimer();
+        }
+    }
+
+    playPauseBtn.addEventListener('click', toggleTimer);
+    
+    skipBtn.addEventListener('click', () => {
+        completeSession();
+    });
+
+    // Run on load
+    document.addEventListener('DOMContentLoaded', init);
+
+</script>
+</body>
+</html>
